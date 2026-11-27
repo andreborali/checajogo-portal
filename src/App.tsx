@@ -101,7 +101,7 @@ function App() {
   const [showImport, setShowImport] = useState(false);
   const [importText, setImportText] = useState("");
   const [importContestId, setImportContestId] = useState("");
-  const [scrollToImportAfterLoad, setScrollToImportAfterLoad] = useState(false);
+  const [scrollToImportPanel, setScrollToImportPanel] = useState(false);
   const importPanelRef = useRef<HTMLElement | null>(null);
   const [showContestManager, setShowContestManager] = useState(false);
   const [contestNumber, setContestNumber] = useState("");
@@ -130,13 +130,13 @@ function App() {
   }, [notice]);
 
   useEffect(() => {
-    if (!scrollToImportAfterLoad || !showImport) return;
+    if (!scrollToImportPanel || !showImport) return;
     const frame = window.requestAnimationFrame(() => {
       importPanelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-      setScrollToImportAfterLoad(false);
+      setScrollToImportPanel(false);
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [scrollToImportAfterLoad, showImport]);
+  }, [scrollToImportPanel, showImport]);
 
   useEffect(() => {
     if (!activeTourStep) {
@@ -343,7 +343,7 @@ function App() {
     try {
       setImportText(await file.text());
       setShowImport(true);
-      setScrollToImportAfterLoad(true);
+      setScrollToImportPanel(true);
     } catch {
       setNotice("Não foi possível ler esse arquivo.");
     } finally {
@@ -503,6 +503,15 @@ function App() {
 
   function endTour() {
     setTourStepIndex(null);
+  }
+
+  function toggleImportPanel() {
+    if (showImport) {
+      setShowImport(false);
+      return;
+    }
+    setShowImport(true);
+    setScrollToImportPanel(true);
   }
 
   function handleTourKeyDown(event: KeyboardEvent<HTMLElement>) {
@@ -748,7 +757,7 @@ function App() {
             </form>
             <div className="card-divider"><span>ou importe uma lista</span></div>
             <div className="import-actions">
-              <button className="button button--pale" type="button" onClick={() => setShowImport((open) => !open)}>{showImport ? "Fechar importação" : "Colar lista"}</button>
+              <button className="button button--pale" type="button" onClick={toggleImportPanel}>{showImport ? "Fechar importação" : "Colar lista"}</button>
               <label className="button button--pale file-button">
                 Abrir TXT / CSV
                 <input type="file" accept=".txt,.csv,text/plain,text/csv" onChange={readBetFile} />

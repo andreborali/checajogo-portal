@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { mergeData, loadData, saveData } from "./storage";
 import type { AppData } from "../types";
 
-const STORAGE_KEY = "confere-jogo-megasena-v1";
+const STORAGE_KEY = "checa-jogo-megasena-v1";
 const store = new Map<string, string>();
 
 function installStorage() {

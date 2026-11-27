@@ -1,7 +1,7 @@
 import { EMPTY_DATA, parseBackup } from "../domain/lottery";
 import type { AppData } from "../types";
 
-const STORAGE_KEY = "confere-jogo-megasena-v1";
+const STORAGE_KEY = "checa-jogo-megasena-v1";
 
 export function loadData(): AppData {
   try {
