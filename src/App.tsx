@@ -33,14 +33,14 @@ type TourPlacement = "top-left" | "top-right" | "bottom-left" | "bottom-right";
 
 const TOUR_STEPS: TourStep[] = [
   {
-    target: "bet-entry",
-    title: "Cadastre seus jogos",
-    description: "Digite as seis dezenas de uma aposta. Para cadastrar várias de uma vez, use Colar lista ou abra um TXT/CSV; a prévia aponta linhas inválidas e combinações repetidas.",
-  },
-  {
     target: "contests",
     title: "Organize por concurso",
     description: "Em Gerenciar concursos, cadastre o número e a data do sorteio. Depois, associe suas apostas ao concurso para manter o histórico organizado.",
+  },
+  {
+    target: "bet-entry",
+    title: "Cadastre seus jogos",
+    description: "Digite as seis dezenas de uma aposta. Para cadastrar várias de uma vez, use Colar lista ou abra um TXT/CSV; a prévia aponta linhas inválidas e combinações repetidas.",
   },
   {
     target: "contest-filter",
