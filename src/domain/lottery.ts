@@ -22,25 +22,47 @@ export interface ParseResult {
   issues: ParseIssue[];
 }
 
-export function validateNumbers(numbers: number[]): string | null {
-  if (numbers.length !== 6) return "Informe exatamente seis dezenas.";
+function validateNumberSet(numbers: number[], duplicateMessage: string): string | null {
   if (numbers.some((number) => !Number.isInteger(number) || number < 1 || number > 60)) {
     return "Cada dezena deve ser um número inteiro entre 01 e 60.";
   }
-  if (new Set(numbers).size !== 6) return "As seis dezenas precisam ser diferentes.";
+  if (new Set(numbers).size !== numbers.length) return duplicateMessage;
   return null;
 }
 
-export function parseNumberLine(value: string): number[] {
+export function validateNumbers(numbers: number[]): string | null {
+  if (numbers.length < 6 || numbers.length > 20) {
+    return "Informe uma aposta com seis a vinte dezenas.";
+  }
+  return validateNumberSet(numbers, "As dezenas da aposta precisam ser diferentes.");
+}
+
+export function validateDrawNumbers(numbers: number[]): string | null {
+  if (numbers.length !== 6) return "Informe exatamente seis dezenas sorteadas.";
+  return validateNumberSet(numbers, "As seis dezenas sorteadas precisam ser diferentes.");
+}
+
+function parseNumberTokens(value: string): number[] {
   const tokens = value.trim().split(/[\s,-]+/).filter(Boolean);
   if (tokens.some((token) => !/^\d{1,2}$/.test(token))) {
     throw new Error("Use apenas dezenas numéricas separadas por espaços, hífens ou vírgulas.");
   }
+  return tokens.map(Number);
+}
 
-  const numbers = tokens.map(Number);
-  const validationError = validateNumbers(numbers);
+function parseNumbers(value: string, validate: (numbers: number[]) => string | null): number[] {
+  const numbers = parseNumberTokens(value);
+  const validationError = validate(numbers);
   if (validationError) throw new Error(validationError);
   return numbers.sort((a, b) => a - b);
+}
+
+export function parseNumberLine(value: string): number[] {
+  return parseNumbers(value, validateNumbers);
+}
+
+export function parseDrawResultLine(value: string): number[] {
+  return parseNumbers(value, validateDrawNumbers);
 }
 
 export function parseBetText(value: string): ParseResult {
@@ -96,7 +118,7 @@ function isValidContest(value: unknown): value is Contest {
     typeof value.date === "string" &&
     (value.result === null ||
       (Array.isArray(value.result) &&
-        validateNumbers(value.result as number[]) === null))
+        validateDrawNumbers(value.result as number[]) === null))
   );
 }
 

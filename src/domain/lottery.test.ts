@@ -3,8 +3,10 @@ import {
   countHits,
   parseBackup,
   parseBetText,
+  parseDrawResultLine,
   parseNumberLine,
   sortBetsByHits,
+  validateDrawNumbers,
   validateNumbers,
 } from "./lottery";
 import type { Bet } from "../types";
@@ -13,6 +15,21 @@ describe("validação e leitura de apostas", () => {
   it("aceita seis dezenas válidas e ordena a combinação", () => {
     expect(parseNumberLine("60 - 01 - 12 - 23 - 34 - 45")).toEqual([1, 12, 23, 34, 45, 60]);
     expect(validateNumbers([1, 12, 23, 34, 45, 60])).toBeNull();
+  });
+
+  it("aceita apostas de seis a vinte dezenas", () => {
+    const twentyNumbers = Array.from({ length: 20 }, (_, index) => index + 1);
+
+    expect(parseNumberLine(twentyNumbers.join(" "))).toEqual(twentyNumbers);
+    expect(validateNumbers(twentyNumbers)).toBeNull();
+    expect(() => parseNumberLine([...twentyNumbers, 21].join(" "))).toThrow(/seis a vinte/);
+    expect(validateNumbers([...twentyNumbers, 21])).toMatch(/seis a vinte/);
+  });
+
+  it("mantém o resultado do sorteio limitado a seis dezenas", () => {
+    expect(parseDrawResultLine("06 - 01 - 02 - 03 - 04 - 05")).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(() => parseDrawResultLine("01 - 02 - 03 - 04 - 05 - 06 - 07")).toThrow(/exatamente seis/);
+    expect(validateDrawNumbers([1, 2, 3, 4, 5, 5])).toMatch(/diferentes/);
   });
 
   it("rejeita quantidade, faixa e dezenas repetidas", () => {
@@ -35,6 +52,14 @@ describe("validação e leitura de apostas", () => {
       [10, 20, 30, 40, 50, 60],
     ]);
   });
+
+  it("importa uma aposta com vinte dezenas em uma linha", () => {
+    const twentyNumbers = Array.from({ length: 20 }, (_, index) => index + 1);
+    const parsed = parseBetText(twentyNumbers.join(","));
+
+    expect(parsed.entries[0].numbers).toEqual(twentyNumbers);
+    expect(parsed.issues).toHaveLength(0);
+  });
 });
 
 describe("conferência e backup", () => {
@@ -47,6 +72,7 @@ describe("conferência e backup", () => {
     const result = [1, 2, 3, 4, 5, 6];
 
     expect(countHits(bets[0].numbers, result)).toBe(6);
+    expect(countHits(Array.from({ length: 20 }, (_, index) => index + 1), result)).toBe(6);
     expect(sortBetsByHits(bets, result).map((bet) => bet.id)).toEqual(["a", "c", "b"]);
   });
 
@@ -66,5 +92,25 @@ describe("conferência e backup", () => {
       bets: [],
     });
     expect(() => parseBackup({ version: 2, contests: [], bets: [] })).toThrow(/backup válido/);
+  });
+
+  it("aceita apostas de vinte dezenas no backup e exige seis no resultado", () => {
+    const twentyNumbers = Array.from({ length: 20 }, (_, index) => index + 1);
+    const backup = {
+      version: 1,
+      contests: [{ id: "contest-1", number: "3088", date: "", result: [1, 2, 3, 4, 5, 6] }],
+      bets: [{
+        id: "bet-1",
+        numbers: twentyNumbers,
+        contestId: "contest-1",
+        createdAt: "2026-11-26",
+      }],
+    };
+
+    expect(parseBackup(backup).bets[0].numbers).toHaveLength(20);
+    expect(() => parseBackup({
+      ...backup,
+      contests: [{ ...backup.contests[0], result: [1, 2, 3, 4, 5, 6, 7] }],
+    })).toThrow(/resultado inválido/);
   });
 });

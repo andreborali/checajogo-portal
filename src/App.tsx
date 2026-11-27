@@ -12,6 +12,7 @@ import {
   makeId,
   parseBackup,
   parseBetText,
+  parseDrawResultLine,
   parseNumberLine,
   sortBetsByHits,
 } from "./domain/lottery";
@@ -20,6 +21,7 @@ import { downloadBackup, loadData, mergeData, saveData } from "./storage/storage
 
 const ALL_CONTESTS = "all";
 const NO_CONTEST = "none";
+const BRAND_ICON_URL = "./checa-jogo-icon.webp";
 
 type ContestFilter = typeof ALL_CONTESTS | typeof NO_CONTEST | string;
 
@@ -40,7 +42,7 @@ const TOUR_STEPS: TourStep[] = [
   {
     target: "bet-entry",
     title: "Cadastre seus jogos",
-    description: "Digite as seis dezenas de uma aposta. Para cadastrar várias de uma vez, use Colar lista ou abra um TXT/CSV; a prévia aponta linhas inválidas e combinações repetidas.",
+    description: "Informe de 6 a 20 dezenas por aposta. Para cadastrar várias, use Colar lista ou abra um TXT/CSV; a prévia aponta linhas inválidas e combinações repetidas.",
   },
   {
     target: "contest-filter",
@@ -61,6 +63,15 @@ const TOUR_STEPS: TourStep[] = [
 
 function formatNumber(number: number): string {
   return String(number).padStart(2, "0");
+}
+
+function generateIllustrativeNumbers(): number[] {
+  const numbers = Array.from({ length: 60 }, (_, index) => index + 1);
+  for (let index = numbers.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    [numbers[index], numbers[swapIndex]] = [numbers[swapIndex], numbers[index]];
+  }
+  return numbers.slice(0, 6).sort((first, second) => first - second);
 }
 
 function formatHitWord(hits: number): string {
@@ -92,6 +103,7 @@ function Ball({ number, drawn = false }: { number: number; drawn?: boolean }) {
 
 function App() {
   const [data, setData] = useState<AppData>(() => loadData());
+  const [illustrativeNumbers] = useState(generateIllustrativeNumbers);
   const [filter, setFilter] = useState<ContestFilter>(ALL_CONTESTS);
   const [entryContestId, setEntryContestId] = useState("");
   const [betInput, setBetInput] = useState("");
@@ -423,7 +435,7 @@ function App() {
     if (!selectedContest) return;
     let numbers: number[];
     try {
-      numbers = parseNumberLine(resultInput);
+      numbers = parseDrawResultLine(resultInput);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Confira as dezenas sorteadas.");
       return;
@@ -546,7 +558,7 @@ function App() {
       <header className="masthead">
         <div className="masthead-inner">
           <a className="wordmark" href="#inicio" aria-label="Checa Jogo — início">
-            <span className="wordmark-mark">CJ</span>
+            <img className="wordmark-icon" src={BRAND_ICON_URL} alt="" />
             <span>CHECA<span className="wordmark-accent">JOGO</span></span>
           </a>
           <div className="local-badge"><span className="status-dot" /> Seus dados ficam neste navegador</div>
@@ -573,13 +585,14 @@ function App() {
               <a className="hero-link" href="#apostas">Ver minhas apostas <span aria-hidden="true">↓</span></a>
             </div>
           </div>
-          <div className="hero-draw" aria-label="Exemplo de dezenas da Mega-Sena">
-            <span className="draw-caption">SUA PRÓXIMA CONFERÊNCIA</span>
+          <div className="hero-draw" aria-label="Exemplo aleatório de seis dezenas da Mega-Sena">
+            <span className="draw-caption">SUA PRÓXIMA CONFERÊNCIA*</span>
             <div className="hero-balls">
-              {[7, 14, 23, 36, 48, 59].map((number, index) => (
+              {illustrativeNumbers.map((number, index) => (
                 <span className={`hero-ball hero-ball-${index + 1}`} key={number}>{formatNumber(number)}</span>
               ))}
             </div>
+            <small className="draw-disclaimer">* Dezenas acima são meramente ilustrativas; não representam previsão.</small>
             <span className="draw-note">Uma aposta. Seis possibilidades.</span>
           </div>
           <div className="hero-orbit hero-orbit-one" />
@@ -734,7 +747,7 @@ function App() {
               <div><p className="eyebrow eyebrow--dark">CADASTRO RÁPIDO</p><h3 id="entry-title">{editingBetId ? "Editar aposta" : "Adicionar aposta"}</h3></div>
             </div>
             <form onSubmit={saveBet}>
-              <label htmlFor="bet-numbers">Suas seis dezenas</label>
+              <label htmlFor="bet-numbers">Dezenas da aposta</label>
               <input
                 id="bet-numbers"
                 data-tour="bet-entry"
@@ -744,7 +757,7 @@ function App() {
                 aria-describedby="bet-help"
                 required
               />
-              <span id="bet-help" className="input-hint">Separe por espaço, hífen ou vírgula. A ordem não importa.</span>
+              <span id="bet-help" className="input-hint">Informe de 6 a 20 dezenas, separadas por espaço, hífen ou vírgula. A ordem não importa.</span>
               <label htmlFor="entry-contest">Associar ao concurso</label>
               <select id="entry-contest" value={entryContestId} onChange={(event) => setEntryContestId(event.target.value)}>
                 <option value="">Sem concurso</option>
@@ -828,7 +841,7 @@ function App() {
           <section className="import-panel" ref={importPanelRef} aria-labelledby="import-title">
             <div className="subsection-heading">
               <div><p className="eyebrow eyebrow--dark">IMPORTAÇÃO EM LOTE</p><h3 id="import-title">Cole sua lista</h3></div>
-              <p>Uma aposta por linha, com seis dezenas separadas por espaços, hífens ou vírgulas.</p>
+              <p>Uma aposta por linha, com 6 a 20 dezenas separadas por espaços, hífens ou vírgulas.</p>
             </div>
             <label htmlFor="import-text">Lista de apostas</label>
             <textarea
@@ -904,7 +917,7 @@ function App() {
       <footer className="site-footer">
         <div className="footer-inner">
           <div className="footer-top">
-            <a className="wordmark wordmark--footer" href="#inicio"><span className="wordmark-mark">CJ</span><span>CHECA<span className="wordmark-accent">JOGO</span></span></a>
+            <a className="wordmark wordmark--footer" href="#inicio"><img className="wordmark-icon" src={BRAND_ICON_URL} alt="" /><span>CHECA<span className="wordmark-accent">JOGO</span></span></a>
             <p>Feito para organizar. O resultado é sempre seu.</p>
             <span>Sem conta · Sem backend · No seu navegador</span>
           </div>

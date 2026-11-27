@@ -35,7 +35,7 @@ Abra o endereço indicado pelo Vite, normalmente `http://localhost:5173`.
 ## ✨ Funcionalidades
 
 - Cadastre apostas manualmente ou importe TXT, CSV e texto colado, com prévia, validação e avisos de combinações repetidas.
-- Cada aposta deve conter seis dezenas distintas entre `01` e `60`.
+- Cada aposta deve conter de 6 a 20 dezenas distintas entre `01` e `60`; o resultado do sorteio continua com exatamente seis.
 - Crie concursos, associe apostas e registre manualmente as dezenas sorteadas.
 - Confira e ordene as apostas pela quantidade de acertos.
 - Edite apostas individualmente e remova jogos individualmente, em lote ou todas de uma vez.

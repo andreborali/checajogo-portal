@@ -101,16 +101,12 @@ textarea:focus-visible {
   text-decoration: none;
 }
 
-.wordmark-mark {
+.wordmark-icon {
   width: 34px;
   height: 34px;
-  display: grid;
-  place-items: center;
-  border: 1px solid rgb(255 255 255 / 35%);
-  border-radius: 50%;
-  color: var(--gold);
-  font-size: calc(11px * var(--text-scale));
-  letter-spacing: -0.06em;
+  display: block;
+  flex: 0 0 auto;
+  object-fit: contain;
 }
 
 .wordmark-accent {
@@ -298,7 +294,7 @@ textarea:focus-visible {
   grid-template-columns: repeat(3, 68px);
   justify-content: center;
   gap: 12px;
-  margin: 22px auto;
+  margin: 22px auto 12px;
 }
 
 .hero-ball,
@@ -339,6 +335,15 @@ textarea:focus-visible {
   font-size: calc(10px * var(--text-scale));
   font-weight: 500;
   letter-spacing: 0.04em;
+}
+
+.draw-disclaimer {
+  display: block;
+  margin: 0 auto 8px;
+  color: rgb(255 255 255 / 66%);
+  font-size: calc(8px * var(--text-scale));
+  line-height: 1.4;
+  text-align: center;
 }
 
 .hero-orbit {
@@ -1058,6 +1063,7 @@ input[type="checkbox"] {
 .bet-row .ball-row {
   min-width: 0;
   flex: 1;
+  flex-wrap: wrap;
 }
 
 .hit-label {
@@ -1214,6 +1220,9 @@ input[type="checkbox"] {
 }
 
 .preview-row .ball-row {
+  min-width: 0;
+  flex: 1;
+  flex-wrap: wrap;
   gap: 6px;
 }
 
@@ -1305,10 +1314,9 @@ input[type="checkbox"] {
   font-size: calc(11px * var(--text-scale));
 }
 
-.wordmark--footer .wordmark-mark {
+.wordmark--footer .wordmark-icon {
   width: 29px;
   height: 29px;
-  border-color: #a5b7a4;
 }
 
 .site-footer p {
