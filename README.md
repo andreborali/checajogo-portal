@@ -44,7 +44,11 @@ Abra o endereço indicado pelo Vite, normalmente `http://localhost:5173`.
 
 ## 🔐 Dados e privacidade
 
-As apostas, os concursos e os resultados são salvos no `localStorage` do navegador utilizado. A aplicação não envia esses dados a um servidor, não sincroniza informações entre dispositivos e não consulta serviços externos. Os dados não são criptografados pelo aplicativo; outras pessoas com acesso ao mesmo perfil do navegador podem visualizá-los. Limpar os dados do navegador pode apagá-los, então exporte backups JSON para preservá-los.
+As apostas, os concursos e os resultados são salvos no `localStorage` do navegador utilizado e não são sincronizados entre dispositivos. O Checa Jogo não envia dezenas, resultados, concursos, textos digitados, nomes de arquivos ou identificadores das apostas ao Google Analytics.
+
+As métricas são opcionais. O Google Tag Manager só é carregado após consentimento; nesse caso, o site envia eventos genéricos de uso, como `bet_created`, `bets_imported` e `backup_exported`, sem o conteúdo das apostas. O Google pode processar dados técnicos e cookies conforme sua [política de privacidade](https://policies.google.com/privacy?hl=pt-BR). A escolha fica salva neste navegador e pode ser alterada em **Preferências de privacidade** no rodapé. Sem consentimento, o script não é carregado. Se o consentimento for retirado depois, a aplicação atualiza o estado para negado e deixa de enfileirar novos eventos; a tag já carregada pode permanecer até a página ser recarregada.
+
+O container configurado é `GTM-WMQJ74DB`. Para receber os eventos no Google Analytics, configure no GTM uma tag GA4 para o evento personalizado `checa_jogo_action`, usando o parâmetro `action`. Configure também a tag de visualização de página para todas as páginas. O aplicativo não tem backend, e seus dados locais não são criptografados; outras pessoas com acesso ao mesmo perfil do navegador podem visualizá-los. Limpar os dados do navegador pode apagá-los, então exporte backups JSON para preservá-los.
 
 ## ⚙️ Executando os testes
 

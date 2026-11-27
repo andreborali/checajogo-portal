@@ -8,6 +8,13 @@ import {
   useState,
 } from "react";
 import {
+  initializeAnalytics,
+  readAnalyticsConsent,
+  saveAnalyticsConsent,
+  trackAction,
+} from "./analytics";
+import type { AnalyticsConsent } from "./analytics";
+import {
   countHits,
   makeId,
   parseBackup,
@@ -104,6 +111,8 @@ function Ball({ number, drawn = false }: { number: number; drawn?: boolean }) {
 function App() {
   const [data, setData] = useState<AppData>(() => loadData());
   const [illustrativeNumbers] = useState(generateIllustrativeNumbers);
+  const [analyticsConsent, setAnalyticsConsentState] = useState<AnalyticsConsent>(() => readAnalyticsConsent());
+  const [showAnalyticsConsent, setShowAnalyticsConsent] = useState(() => readAnalyticsConsent() === null);
   const [filter, setFilter] = useState<ContestFilter>(ALL_CONTESTS);
   const [entryContestId, setEntryContestId] = useState("");
   const [betInput, setBetInput] = useState("");
@@ -129,11 +138,21 @@ function App() {
   const tourTriggerRef = useRef<HTMLButtonElement | null>(null);
   const tourDialogRef = useRef<HTMLElement | null>(null);
   const tourWasOpenRef = useRef(false);
+  const appOpenEventSentRef = useRef(false);
   const activeTourStep = tourStepIndex === null ? null : TOUR_STEPS[tourStepIndex];
 
   useEffect(() => {
     setStorageWarning(!saveData(data));
   }, [data]);
+
+  useEffect(() => {
+    if (analyticsConsent !== "granted") return;
+    initializeAnalytics();
+    if (!appOpenEventSentRef.current) {
+      appOpenEventSentRef.current = true;
+      trackAction("app_opened");
+    }
+  }, [analyticsConsent]);
 
   useEffect(() => {
     if (!notice) return;
@@ -261,6 +280,12 @@ function App() {
     setEditingBetId(null);
   }
 
+  function chooseAnalyticsConsent(consent: Exclude<AnalyticsConsent, null>) {
+    saveAnalyticsConsent(consent);
+    setAnalyticsConsentState(consent);
+    setShowAnalyticsConsent(false);
+  }
+
   function saveBet(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     let numbers: number[];
@@ -277,6 +302,7 @@ function App() {
       return;
     }
 
+    trackAction(editingBetId ? "bet_updated" : "bet_created");
     if (editingBetId) {
       setData((current) => ({
         ...current,
@@ -299,6 +325,7 @@ function App() {
   }
 
   function editBet(bet: Bet) {
+    trackAction("bet_edit_started");
     setBetInput(bet.numbers.map(formatNumber).join(" - "));
     setEntryContestId(bet.contestId ?? "");
     setEditingBetId(bet.id);
@@ -307,6 +334,7 @@ function App() {
 
   function removeBet(id: string) {
     if (!window.confirm("Remover esta aposta?")) return;
+    trackAction("bet_deleted");
     setData((current) => ({ ...current, bets: current.bets.filter((bet) => bet.id !== id) }));
     setSelectedBetIds((current) => current.filter((selectedId) => selectedId !== id));
     setNotice("Aposta removida.");
@@ -315,6 +343,7 @@ function App() {
   function removeSelectedBets() {
     if (!selectedBetIds.length) return;
     if (!window.confirm(`Remover ${selectedBetIds.length} aposta(s) selecionada(s)?`)) return;
+    trackAction("bets_bulk_deleted");
     const selected = new Set(selectedBetIds);
     setData((current) => ({ ...current, bets: current.bets.filter((bet) => !selected.has(bet.id)) }));
     setSelectedBetIds([]);
@@ -326,6 +355,7 @@ function App() {
     if (!window.confirm(`Remover todas as ${data.bets.length} apostas? Concursos e resultados serão mantidos.`)) {
       return;
     }
+    trackAction("bets_all_deleted");
     setData((current) => ({ ...current, bets: [] }));
     setSelectedBetIds([]);
     setNotice("Todas as apostas foram removidas. Concursos e resultados foram preservados.");
@@ -336,6 +366,7 @@ function App() {
       setNotice("Não há linhas válidas para importar.");
       return;
     }
+    trackAction("bets_imported");
     const targetContestId = importContestId || null;
     const newBets: Bet[] = parseResult.entries.map(({ numbers }) => ({
       id: makeId(),
@@ -354,6 +385,7 @@ function App() {
     if (!file) return;
     try {
       setImportText(await file.text());
+      trackAction("bet_file_loaded");
       setShowImport(true);
       setScrollToImportPanel(true);
     } catch {
@@ -380,6 +412,7 @@ function App() {
       return;
     }
 
+    trackAction(editingContestId ? "contest_updated" : "contest_created");
     if (editingContestId) {
       const updated = data.contests.map((contest) =>
         contest.id === editingContestId
@@ -408,6 +441,7 @@ function App() {
   }
 
   function editContest(contest: Contest) {
+    trackAction("contest_edit_started");
     setContestNumber(contest.number);
     setContestDate(contest.date);
     setEditingContestId(contest.id);
@@ -418,6 +452,7 @@ function App() {
     const relatedIds = new Set(data.bets.filter((bet) => bet.contestId === contest.id).map((bet) => bet.id));
     const message = `Excluir o concurso ${contest.number}, seu resultado e ${relatedCount} aposta(s) associada(s)?`;
     if (!window.confirm(message)) return;
+    trackAction("contest_deleted");
     setData((current) => ({
       ...current,
       contests: current.contests.filter((item) => item.id !== contest.id),
@@ -440,6 +475,7 @@ function App() {
       setNotice(error instanceof Error ? error.message : "Confira as dezenas sorteadas.");
       return;
     }
+    trackAction("draw_result_saved");
     setData((current) => ({
       ...current,
       contests: current.contests.map((contest) =>
@@ -452,6 +488,7 @@ function App() {
   function clearResult() {
     if (!selectedContest?.result) return;
     if (!window.confirm(`Apagar o resultado do concurso ${selectedContest.number}?`)) return;
+    trackAction("draw_result_cleared");
     setData((current) => ({
       ...current,
       contests: current.contests.map((contest) =>
@@ -462,12 +499,14 @@ function App() {
   }
 
   function toggleBet(id: string) {
+    trackAction("bet_selection_changed");
     setSelectedBetIds((current) =>
       current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
     );
   }
 
   function toggleVisibleBets() {
+    trackAction("visible_bets_selection_toggled");
     const visibleIds = visibleBets.map((bet) => bet.id);
     const allSelected = visibleIds.every((id) => selectedBetIds.includes(id));
     setSelectedBetIds((current) =>
@@ -486,6 +525,7 @@ function App() {
       .then((text) => {
         try {
           setBackupCandidate(parseBackup(JSON.parse(text)));
+          trackAction("backup_file_loaded");
         } catch (error) {
           setNotice(error instanceof Error ? error.message : "Não foi possível ler o backup.");
           setBackupFileName("");
@@ -500,6 +540,7 @@ function App() {
     if (mode === "replace" && !window.confirm("Substituir todos os concursos e apostas locais pelo conteúdo do backup?")) {
       return;
     }
+    trackAction(mode === "merge" ? "backup_merged" : "backup_replaced");
     setData((current) => (mode === "merge" ? mergeData(current, backupCandidate) : backupCandidate));
     setSelectedBetIds([]);
     setFilter(ALL_CONTESTS);
@@ -509,11 +550,15 @@ function App() {
   }
 
   function startTour() {
+    trackAction("guided_tour_started");
     setTourSpotlight(null);
     setTourStepIndex(0);
   }
 
-  function endTour() {
+  function endTour(completed = false) {
+    if (tourStepIndex !== null) {
+      trackAction(completed ? "guided_tour_completed" : "guided_tour_closed");
+    }
     setTourStepIndex(null);
   }
 
@@ -522,8 +567,15 @@ function App() {
       setShowImport(false);
       return;
     }
+    trackAction("import_panel_opened");
     setShowImport(true);
     setScrollToImportPanel(true);
+  }
+
+  function toggleContestManager() {
+    const willOpen = !showContestManager;
+    trackAction(willOpen ? "contest_manager_opened" : "contest_manager_closed");
+    setShowContestManager(willOpen);
   }
 
   function handleTourKeyDown(event: KeyboardEvent<HTMLElement>) {
@@ -582,7 +634,7 @@ function App() {
               >
                 Como usar o Checa Jogo?
               </button>
-              <a className="hero-link" href="#apostas">Ver minhas apostas <span aria-hidden="true">↓</span></a>
+              <a className="hero-link" href="#apostas" onClick={() => trackAction("bet_list_opened")}>Ver minhas apostas <span aria-hidden="true">↓</span></a>
             </div>
           </div>
           <div className="hero-draw" aria-label="Exemplo aleatório de seis dezenas da Mega-Sena">
@@ -622,7 +674,7 @@ function App() {
             <p className="eyebrow eyebrow--dark">PAINEL DE CONTROLE</p>
             <h2>Suas apostas</h2>
           </div>
-          <button className="button button--outline button--small" type="button" data-tour="contests" onClick={() => setShowContestManager((open) => !open)}>
+          <button className="button button--outline button--small" type="button" data-tour="contests" onClick={toggleContestManager}>
             {showContestManager ? "Fechar concursos" : "Gerenciar concursos"}
           </button>
         </div>
@@ -636,6 +688,7 @@ function App() {
               value={filter}
               onChange={(event) => {
                 const next = event.target.value;
+                trackAction("contest_filter_changed");
                 setFilter(next);
                 updateResultField(data.contests.find((contest) => contest.id === next) ?? null);
                 setSelectedBetIds([]);
@@ -684,7 +737,7 @@ function App() {
                       <strong>{contest.date ? new Date(`${contest.date}T12:00:00`).toLocaleDateString("pt-BR") : "Data não informada"}</strong>
                       <span>{data.bets.filter((bet) => bet.contestId === contest.id).length} jogos · {contest.result ? "resultado cadastrado" : "aguardando resultado"}</span>
                     </div>
-                    <button className="text-button" type="button" onClick={() => { setFilter(contest.id); updateResultField(contest); setSelectedBetIds([]); }}>Abrir</button>
+                    <button className="text-button" type="button" onClick={() => { trackAction("contest_opened"); setFilter(contest.id); updateResultField(contest); setSelectedBetIds([]); }}>Abrir</button>
                     <button className="icon-button" type="button" onClick={() => editContest(contest)} aria-label={`Editar concurso ${contest.number}`}>Editar</button>
                     <button className="icon-button icon-button--danger" type="button" onClick={() => removeContest(contest)} aria-label={`Excluir concurso ${contest.number}`}>Excluir</button>
                   </div>
@@ -906,7 +959,7 @@ function App() {
                 Importar JSON
                 <input type="file" accept=".json,application/json" onChange={handleBackupFile} />
               </label>
-              <button className="button button--pale" type="button" onClick={() => downloadBackup(data)}>
+              <button className="button button--pale" type="button" onClick={() => { trackAction("backup_exported"); downloadBackup(data); }}>
                 Exportar JSON
               </button>
             </div>
@@ -919,7 +972,16 @@ function App() {
           <div className="footer-top">
             <a className="wordmark wordmark--footer" href="#inicio"><img className="wordmark-icon" src={BRAND_ICON_URL} alt="" /><span>CHECA<span className="wordmark-accent">JOGO</span></span></a>
             <p>Feito para organizar. O resultado é sempre seu.</p>
-            <span>Sem conta · Sem backend · No seu navegador</span>
+            <span>Sem conta · Dados locais · Analytics opcional</span>
+            <button
+              className="text-button privacy-settings-button"
+              type="button"
+              aria-controls="privacy-consent-panel"
+              aria-expanded={showAnalyticsConsent}
+              onClick={() => setShowAnalyticsConsent(true)}
+            >
+              Preferências de privacidade
+            </button>
           </div>
           <div className="footer-disclaimer" aria-labelledby="footer-disclaimer-title">
             <h2 id="footer-disclaimer-title">Aviso legal, uso e privacidade</h2>
@@ -932,10 +994,17 @@ function App() {
             </p>
             <p>
               Os jogos, concursos e resultados informados ficam somente no armazenamento local deste
-              navegador. A aplicação não envia esses dados a servidores próprios, não os compartilha
-              com terceiros e não consulta APIs ou serviços externos de apostas. Os dados não são
-              sincronizados nem criptografados pelo Checa Jogo; quem tiver acesso a este perfil do
-              navegador poderá visualizá-los, e limpar os dados do navegador poderá apagá-los.
+              navegador. Com sua autorização, o Checa Jogo carrega o Google Tag Manager para registrar
+              ações gerais de uso, como cadastro, importação e exportação. Esses eventos não incluem
+              dezenas, concursos, resultados, textos digitados, nomes de arquivos ou identificadores
+              das apostas. O Google poderá processar dados técnicos e cookies conforme sua política
+              de privacidade. Sem consentimento, o script não é carregado. Se você retirar o
+              consentimento depois de aceitar, o app atualiza a escolha e deixa de enfileirar novos
+              eventos de ação; a tag já carregada pode permanecer até a página ser recarregada.
+              A escolha pode ser alterada em Preferências de privacidade. Os dados das apostas não são enviados
+              aos serviços de analytics, sincronizados nem criptografados pelo Checa Jogo.
+              Quem tiver acesso a este perfil do navegador poderá visualizá-los, e limpar os dados
+              do navegador poderá apagá-los.
             </p>
             <p>
               A ferramenta é fornecida como apoio pessoal, sem garantia de disponibilidade ou ausência
@@ -947,6 +1016,31 @@ function App() {
           </div>
         </div>
       </footer>
+
+      {showAnalyticsConsent && (
+        <aside className="privacy-consent" id="privacy-consent-panel" aria-labelledby="privacy-consent-title">
+          <div className="privacy-consent-copy">
+            <h2 id="privacy-consent-title">Privacidade e métricas de uso</h2>
+            <p>
+              Com sua autorização, o Checa Jogo carrega o Google Tag Manager para medir visitas e ações
+              gerais. Registramos apenas o tipo de ação: não enviamos dezenas, concursos, resultados,
+              textos digitados ou nomes de arquivos. O Google pode processar dados técnicos e cookies
+              conforme sua política de privacidade.
+            </p>
+            <a href="https://policies.google.com/privacy?hl=pt-BR" target="_blank" rel="noreferrer">
+              Política de privacidade do Google
+            </a>
+          </div>
+          <div className="privacy-consent-actions">
+            <button className="button button--outline" type="button" onClick={() => chooseAnalyticsConsent("denied")}>
+              Recusar
+            </button>
+            <button className="button button--green" type="button" onClick={() => chooseAnalyticsConsent("granted")}>
+              Aceitar
+            </button>
+          </div>
+        </aside>
+      )}
 
       {tourStepIndex !== null && activeTourStep && (
         <div
@@ -980,7 +1074,7 @@ function App() {
           >
             <div className="tour-dialog-heading">
               <span className="tour-step-count">GUIA RÁPIDO · {tourStepIndex + 1} / {TOUR_STEPS.length}</span>
-              <button className="tour-close" type="button" aria-label="Encerrar tour" onClick={endTour}>×</button>
+              <button className="tour-close" type="button" aria-label="Encerrar tour" onClick={() => endTour()}>×</button>
             </div>
             <h2 id="tour-step-title" aria-live="polite">{activeTourStep.title}</h2>
             <p id="tour-step-description">{activeTourStep.description}</p>
@@ -995,23 +1089,23 @@ function App() {
               <span style={{ width: `${((tourStepIndex + 1) / TOUR_STEPS.length) * 100}%` }} />
             </div>
             <div className="tour-dialog-actions">
-              <button className="tour-exit" type="button" onClick={endTour}>Encerrar tour</button>
+              <button className="tour-exit" type="button" onClick={() => endTour()}>Encerrar tour</button>
               <div className="tour-navigation">
                 <button
                   className="button button--pale"
                   type="button"
                   disabled={tourStepIndex === 0}
-                  onClick={() => setTourStepIndex((step) => step === null ? 0 : Math.max(0, step - 1))}
+                  onClick={() => { trackAction("guided_tour_step_changed"); setTourStepIndex((step) => step === null ? 0 : Math.max(0, step - 1)); }}
                 >
                   Voltar
                 </button>
                 {tourStepIndex === TOUR_STEPS.length - 1 ? (
-                  <button className="button button--green" type="button" onClick={endTour}>Concluir</button>
+                  <button className="button button--green" type="button" onClick={() => endTour(true)}>Concluir</button>
                 ) : (
                   <button
                     className="button button--green"
                     type="button"
-                    onClick={() => setTourStepIndex((step) => step === null ? 0 : Math.min(TOUR_STEPS.length - 1, step + 1))}
+                    onClick={() => { trackAction("guided_tour_step_changed"); setTourStepIndex((step) => step === null ? 0 : Math.min(TOUR_STEPS.length - 1, step + 1)); }}
                   >
                     Próximo
                   </button>
